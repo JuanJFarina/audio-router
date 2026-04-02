@@ -1,0 +1,99 @@
+<UserControl x:Class="AudioRouter.App.Views.SurroundView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <GroupBox Header="Surround Mode" Margin="0,0,0,12">
+                <Grid Margin="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Grid.Column="0" Margin="0,0,12,8" VerticalAlignment="Center" Text="Mode" />
+                    <ComboBox Grid.Row="0"
+                              Grid.Column="1"
+                              Margin="0,0,0,8"
+                              ItemsSource="{Binding AvailableModes}"
+                              SelectedItem="{Binding SelectedMode}" />
+
+                    <TextBlock Grid.Row="1" Grid.Column="0" Margin="0,0,12,8" VerticalAlignment="Center" Text="Rear Delay (ms)" />
+                    <Slider Grid.Row="1"
+                            Grid.Column="1"
+                            Margin="0,0,0,8"
+                            Maximum="60"
+                            Minimum="0"
+                            TickFrequency="1"
+                            Value="{Binding RearDelayMilliseconds}" />
+
+                    <TextBlock Grid.Row="2" Grid.Column="0" Margin="0,0,12,8" VerticalAlignment="Center" Text="Rear Ambience (dB)" />
+                    <Slider Grid.Row="2"
+                            Grid.Column="1"
+                            Margin="0,0,0,8"
+                            Maximum="12"
+                            Minimum="-24"
+                            TickFrequency="1"
+                            Value="{Binding RearAmbienceGainDb}" />
+
+                    <TextBlock Grid.Row="3" Grid.Column="0" Margin="0,0,12,8" VerticalAlignment="Center" Text="Center Mix (dB)" />
+                    <Slider Grid.Row="3"
+                            Grid.Column="1"
+                            Margin="0,0,0,8"
+                            Maximum="12"
+                            Minimum="-24"
+                            TickFrequency="1"
+                            Value="{Binding CenterMixGainDb}" />
+
+                    <TextBlock Grid.Row="4" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center" Text="LFE Mix (dB)" />
+                    <Slider Grid.Row="4"
+                            Grid.Column="1"
+                            Maximum="12"
+                            Minimum="-24"
+                            TickFrequency="1"
+                            Value="{Binding LfeGainDb}" />
+                </Grid>
+            </GroupBox>
+
+            <GroupBox Header="Speaker Role Mapping">
+                <StackPanel Margin="12">
+                    <TextBlock Margin="0,0,0,10"
+                               Foreground="#66000000"
+                               Text="Assign each stereo output to a surround role, then use the toolbar button to apply the recommended routing matrix." />
+
+                    <ItemsControl ItemsSource="{Binding Outputs}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,8" Padding="8" BorderBrush="#22000000" BorderThickness="1" CornerRadius="4">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="180" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <TextBlock VerticalAlignment="Center"
+                                                   FontWeight="SemiBold"
+                                                   Text="{Binding DisplayName}" />
+
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding AvailableRoles}"
+                                                  SelectedItem="{Binding SelectedRole}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

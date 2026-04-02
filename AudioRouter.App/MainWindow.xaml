@@ -1,0 +1,62 @@
+<Window x:Class="AudioRouter.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:views="clr-namespace:AudioRouter.App.Views"
+        mc:Ignorable="d"
+        Title="Audio Router"
+        Width="1440"
+        Height="900"
+        MinWidth="1100"
+        MinHeight="700">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <WrapPanel Grid.Row="0" Margin="0,0,0,12">
+            <Button Margin="0,0,8,8" Command="{Binding RefreshDevicesCommand}" Content="Refresh Devices" />
+            <Button Margin="0,0,8,8" Command="{Binding LoadConfigurationCommand}" Content="Load Config" />
+            <Button Margin="0,0,8,8" Command="{Binding SaveConfigurationCommand}" Content="Save Config" />
+            <Button Margin="0,0,8,8" Command="{Binding ApplyRecommendedPresetsCommand}" Content="Apply Surround Presets" />
+            <Button Margin="0,0,8,8" Command="{Binding StartCommand}" Content="Start Router" />
+            <Button Margin="0,0,8,8" Command="{Binding StopCommand}" Content="Stop Router" />
+        </WrapPanel>
+
+        <Border Grid.Row="1" Padding="10" Margin="0,0,0,12" Background="#FFF7F7F7" BorderBrush="#22000000" BorderThickness="1" CornerRadius="4">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="{Binding StatusText}" />
+                <TextBlock Margin="0,6,0,0" Foreground="#66000000" Text="{Binding ConfigurationPath}" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <TabControl Grid.Row="2">
+            <TabItem Header="Devices">
+                <views:DeviceSelectionView DataContext="{Binding DeviceSelection}" />
+            </TabItem>
+            <TabItem Header="Matrix Mixer">
+                <views:MixMatrixView DataContext="{Binding MixMatrix}" />
+            </TabItem>
+            <TabItem Header="Equalizer">
+                <views:EqualizerView DataContext="{Binding Equalizer}" />
+            </TabItem>
+            <TabItem Header="Surround">
+                <views:SurroundView DataContext="{Binding Surround}" />
+            </TabItem>
+        </TabControl>
+
+        <GroupBox Grid.Row="3" Margin="0,12,0,0" Header="Runtime Status">
+            <ItemsControl Margin="12" ItemsSource="{Binding RuntimeOutputStatus}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Margin="0,0,0,6" Text="{Binding}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </GroupBox>
+    </Grid>
+</Window>
