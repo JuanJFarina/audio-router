@@ -1,4 +1,5 @@
 using AudioRouter.Core.Capture;
+using Xunit;
 
 namespace AudioRouter.Tests;
 

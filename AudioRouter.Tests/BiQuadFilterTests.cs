@@ -1,5 +1,6 @@
 using AudioRouter.Core.Models;
 using AudioRouter.Core.Processing;
+using Xunit;
 
 namespace AudioRouter.Tests;
 

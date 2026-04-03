@@ -15,7 +15,7 @@ public sealed class DeviceSelectionViewModel : ObservableObject
     public DeviceSelectionViewModel()
     {
         AddOutputCommand = new RelayCommand(AddOutput);
-        RemoveOutputCommand = new RelayCommand<OutputDeviceViewModel>(RemoveOutput);
+        RemoveOutputCommand = new RelayCommand<OutputDeviceViewModel?>(RemoveOutput);
         AddOutput();
     }
 
