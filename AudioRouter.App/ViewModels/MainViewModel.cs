@@ -13,7 +13,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly AudioEngine _engine = new();
     private readonly ConfigurationStore _configurationStore = new();
     private CancellationTokenSource? _statusLoopCancellationTokenSource;
-    private bool _isRunning;
+    private RouterLifecycleState _routerState = RouterLifecycleState.Stopped;
     private string _statusText = "Ready";
 
     public MainViewModel()
@@ -27,7 +27,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         LoadConfigurationCommand = new AsyncRelayCommand(LoadConfigurationAsync);
         SaveConfigurationCommand = new AsyncRelayCommand(SaveConfigurationAsync);
         StartCommand = new AsyncRelayCommand(StartAsync, CanStart);
-        StopCommand = new AsyncRelayCommand(StopAsync, () => IsRunning);
+        StopCommand = new AsyncRelayCommand(StopAsync, CanStop);
+        ApplyChangesCommand = new AsyncRelayCommand(ApplyChangesAsync, CanApplyChanges);
         ApplyRecommendedPresetsCommand = new RelayCommand(ApplyRecommendedPresets);
     }
 
@@ -41,6 +42,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public ObservableCollection<string> RuntimeOutputStatus { get; } = [];
 
+    public ObservableCollection<string> EventLog { get; } = [];
+
     public IAsyncRelayCommand RefreshDevicesCommand { get; }
 
     public IAsyncRelayCommand LoadConfigurationCommand { get; }
@@ -51,22 +54,28 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public IAsyncRelayCommand StopCommand { get; }
 
+    public IAsyncRelayCommand ApplyChangesCommand { get; }
+
     public IRelayCommand ApplyRecommendedPresetsCommand { get; }
 
     public string ConfigurationPath => _configurationStore.FilePath;
 
-    public bool IsRunning
+    public RouterLifecycleState RouterState
     {
-        get => _isRunning;
+        get => _routerState;
         private set
         {
-            if (SetProperty(ref _isRunning, value))
+            if (SetProperty(ref _routerState, value))
             {
                 StartCommand.NotifyCanExecuteChanged();
                 StopCommand.NotifyCanExecuteChanged();
+                ApplyChangesCommand.NotifyCanExecuteChanged();
+                OnPropertyChanged(nameof(IsRunning));
             }
         }
     }
+
+    public bool IsRunning => RouterState == RouterLifecycleState.Running;
 
     public string StatusText
     {
@@ -76,8 +85,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public async Task InitializeAsync()
     {
+        StartStatusLoop();
         await RefreshDevicesAsync();
         await LoadConfigurationAsync();
+        ApplyEngineStatus(_engine.GetStatus());
     }
 
     public void Dispose()
@@ -87,7 +98,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private bool CanStart() => !IsRunning;
+    private bool CanStart() =>
+        RouterState is RouterLifecycleState.Stopped or RouterLifecycleState.Faulted;
+
+    private bool CanStop() =>
+        RouterState is RouterLifecycleState.Starting or RouterLifecycleState.Running or RouterLifecycleState.Faulted;
+
+    private bool CanApplyChanges() =>
+        RouterState == RouterLifecycleState.Running;
 
     private async Task RefreshDevicesAsync()
     {
@@ -146,15 +164,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         try
         {
             EnsureValidSelections();
+            RouterState = RouterLifecycleState.Starting;
+            StatusText = "Starting router...";
             var configuration = BuildConfiguration();
 
             await _engine.StartAsync(configuration);
-            IsRunning = true;
-            StatusText = $"Routing started from {DeviceSelection.SelectedInputDevice?.FriendlyName ?? "default source"} to {configuration.Outputs.Count(output => output.IsEnabled)} output(s).";
-            StartStatusLoop();
+            ApplyEngineStatus(_engine.GetStatus());
         }
         catch (Exception exception)
         {
+            ApplyEngineStatus(_engine.GetStatus());
             await ShowErrorAsync("Unable to start the router", exception);
         }
     }
@@ -163,15 +182,46 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     {
         try
         {
-            StopStatusLoop();
+            RouterState = RouterLifecycleState.Stopping;
+            StatusText = "Stopping router...";
             await _engine.StopAsync();
-            RuntimeOutputStatus.Clear();
-            IsRunning = false;
-            StatusText = "Routing stopped.";
+            ApplyEngineStatus(_engine.GetStatus());
         }
         catch (Exception exception)
         {
+            ApplyEngineStatus(_engine.GetStatus());
             await ShowErrorAsync("Unable to stop the router cleanly", exception);
+        }
+    }
+
+    private async Task ApplyChangesAsync()
+    {
+        try
+        {
+            var configuration = BuildConfiguration();
+            var result = await _engine.ApplyConfigurationAsync(configuration);
+
+            switch (result.Outcome)
+            {
+                case ApplyConfigurationOutcome.Applied:
+                    StatusText = result.Message;
+                    break;
+
+                case ApplyConfigurationOutcome.RestartRequired:
+                    StatusText = result.Message;
+                    await ShowInfoAsync("Restart Required", result.Message);
+                    break;
+
+                default:
+                    StatusText = result.Message;
+                    break;
+            }
+
+            ApplyEngineStatus(_engine.GetStatus());
+        }
+        catch (Exception exception)
+        {
+            await ShowErrorAsync("Unable to apply live changes", exception);
         }
     }
 
@@ -183,7 +233,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             output.ApplyRecommendedPreset(surroundConfiguration);
         }
 
-        StatusText = "Applied recommended surround/matrix presets to all output routes.";
+        StatusText = IsRunning
+            ? "Applied recommended surround/matrix presets in the editor. Click Apply Changes to push them into the running session."
+            : "Applied recommended surround/matrix presets to all output routes.";
     }
 
     private RouterConfiguration BuildConfiguration() =>
@@ -192,6 +244,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             Source = DeviceSelection.BuildSourceConfiguration(),
             Surround = Surround.BuildConfiguration(),
             Outputs = DeviceSelection.Outputs.Select(output => output.ToConfiguration()).ToList(),
+            EnableAutoSync = false,
             Notes = string.Join(Environment.NewLine, DeviceSelection.CapabilityWarnings),
         };
 
@@ -216,12 +269,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             .OfType<AudioDeviceInfo>()
             .ToList();
 
-        DeviceSelection.UpdateCapabilityWarnings(_engine.GetCapabilityWarnings(selectedOutputs));
+        var warnings = _engine.GetCapabilityWarnings(selectedOutputs).ToList();
+
+        if (DeviceSelection.SelectedIngressMode == AudioIngressMode.Loopback &&
+            DeviceSelection.SelectedInputDevice is not null &&
+            selectedOutputs.Any(output => string.Equals(output.Id, DeviceSelection.SelectedInputDevice.Id, StringComparison.OrdinalIgnoreCase)))
+        {
+            warnings.Add("The selected loopback source cannot also be used as a routed output, or the router will re-capture its own playback path.");
+        }
+
+        DeviceSelection.UpdateCapabilityWarnings(warnings);
     }
 
     private void StartStatusLoop()
     {
-        StopStatusLoop();
+        if (_statusLoopCancellationTokenSource is not null)
+        {
+            return;
+        }
+
         _statusLoopCancellationTokenSource = new CancellationTokenSource();
         _ = Task.Run(() => StatusLoopAsync(_statusLoopCancellationTokenSource.Token));
     }
@@ -242,20 +308,69 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 var status = _engine.GetStatus();
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
-                    RuntimeOutputStatus.Clear();
-                    foreach (var output in status.Outputs)
-                    {
-                        RuntimeOutputStatus.Add(
-                            $"{output.FriendlyName}: {output.BufferedFrames}/{output.TargetBufferedFrames} frames, ratio {output.ResampleRatio:F6}, underruns {output.Underruns}");
-                    }
+                    ApplyEngineStatus(status);
                 });
 
-                await Task.Delay(1000, cancellationToken).ConfigureAwait(false);
+                await Task.Delay(500, cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException)
         {
             // Expected when stopping the engine or closing the app.
+        }
+    }
+
+    private void ApplyEngineStatus(EngineStatus status)
+    {
+        RouterState = status.RouterState;
+        StatusText = string.IsNullOrWhiteSpace(status.Message)
+            ? status.RouterState.ToString()
+            : $"[{status.RouterState}] {status.Message}";
+
+        ReplaceCollection(
+            RuntimeOutputStatus,
+            status.Outputs.Select(output =>
+            {
+                var suffix = output.RuntimeState == OutputRuntimeState.Failed && !string.IsNullOrWhiteSpace(output.ErrorMessage)
+                    ? $" Error: {output.ErrorMessage}"
+                    : string.Empty;
+
+                return $"{output.FriendlyName} [{output.RuntimeState}] {output.BufferedMilliseconds:F0} ms buffered, underruns {output.Underruns}, ratio {output.ResampleRatio:F6}.{suffix}";
+            }).ToList());
+
+        ReplaceCollection(EventLog, status.RecentEvents);
+
+        var outputStatuses = status.Outputs.ToDictionary(output => output.DeviceId, StringComparer.OrdinalIgnoreCase);
+        foreach (var outputViewModel in DeviceSelection.Outputs)
+        {
+            var deviceId = outputViewModel.SelectedDevice?.Id;
+
+            if (string.IsNullOrWhiteSpace(deviceId))
+            {
+                outputViewModel.ClearRuntimeStatus("Select a device to route audio to this slot.");
+                continue;
+            }
+
+            if (!outputViewModel.IsEnabled)
+            {
+                outputViewModel.ClearRuntimeStatus("Disabled in the current configuration.");
+                continue;
+            }
+
+            if (outputStatuses.TryGetValue(deviceId, out var runtimeStatus))
+            {
+                outputViewModel.SetRuntimeStatus(runtimeStatus);
+                continue;
+            }
+
+            outputViewModel.ClearRuntimeStatus(
+                status.RouterState switch
+                {
+                    RouterLifecycleState.Starting => "Waiting for the router to finish starting.",
+                    RouterLifecycleState.Stopping => "Stopping output stream...",
+                    RouterLifecycleState.Faulted when !string.IsNullOrWhiteSpace(status.LastErrorMessage) => status.LastErrorMessage,
+                    _ => "Not part of the active routing session.",
+                });
         }
     }
 
@@ -270,5 +385,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         });
+    }
+
+    private static async Task ShowInfoAsync(string title, string message)
+    {
+        await Application.Current.Dispatcher.InvokeAsync(() =>
+        {
+            MessageBox.Show(
+                Application.Current.MainWindow,
+                message,
+                title,
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        });
+    }
+
+    private static void ReplaceCollection<T>(ObservableCollection<T> collection, IReadOnlyList<T> values)
+    {
+        collection.Clear();
+        foreach (var value in values)
+        {
+            collection.Add(value);
+        }
     }
 }

@@ -22,6 +22,7 @@
             <Button Margin="0,0,8,8" Command="{Binding RefreshDevicesCommand}" Content="Refresh Devices" />
             <Button Margin="0,0,8,8" Command="{Binding LoadConfigurationCommand}" Content="Load Config" />
             <Button Margin="0,0,8,8" Command="{Binding SaveConfigurationCommand}" Content="Save Config" />
+            <Button Margin="0,0,8,8" Command="{Binding ApplyChangesCommand}" Content="Apply Changes" />
             <Button Margin="0,0,8,8" Command="{Binding ApplyRecommendedPresetsCommand}" Content="Apply Surround Presets" />
             <Button Margin="0,0,8,8" Command="{Binding StartCommand}" Content="Start Router" />
             <Button Margin="0,0,8,8" Command="{Binding StopCommand}" Content="Stop Router" />
@@ -49,14 +50,35 @@
             </TabItem>
         </TabControl>
 
-        <GroupBox Grid.Row="3" Margin="0,12,0,0" Header="Runtime Status">
-            <ItemsControl Margin="12" ItemsSource="{Binding RuntimeOutputStatus}">
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <TextBlock Margin="0,0,0,6" Text="{Binding}" />
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </GroupBox>
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.2*" />
+                <ColumnDefinition Width="0.8*" />
+            </Grid.ColumnDefinitions>
+
+            <GroupBox Grid.Column="0" Margin="0,0,12,0" Header="Runtime Status">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl Margin="12" ItemsSource="{Binding RuntimeOutputStatus}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,0,0,6" TextWrapping="Wrap" Text="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </GroupBox>
+
+            <GroupBox Grid.Column="1" Header="Recent Events">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl Margin="12" ItemsSource="{Binding EventLog}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,0,0,6" TextWrapping="Wrap" Text="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </GroupBox>
+        </Grid>
     </Grid>
 </Window>

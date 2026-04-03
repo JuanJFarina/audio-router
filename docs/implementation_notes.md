@@ -15,7 +15,7 @@
 ### Output Synchronization
 
 - Each output stream keeps a buffered float render queue.
-- A background sync controller compares per-output buffered-frame levels and nudges each pipeline's resample ratio inside a conservative `0.999x-1.001x` window.
+- A background sync controller exists, but automatic sync is currently disabled by default while the baseline routing path is being hardened for reliability.
 - Manual delay trim is applied independently per output as a fixed read offset.
 
 ### Surround Handling
@@ -28,6 +28,15 @@
 
 - The four tabs share the same output route collection, so device selection, role mapping, matrix gains, and EQ bands stay consistent.
 - Surround role changes do not automatically overwrite a hand-tuned matrix. Use `Apply Surround Presets` from the toolbar when you want the recommended routing layout.
+- The app now distinguishes edited configuration from active runtime state. Each output row shows whether that output is actually running, waiting for source audio, failed, or stopped.
+- Non-structural settings can be pushed into the active session with `Apply Changes`. Structural changes such as source-device switches or output-device topology changes still require restarting the router.
+
+### Reliability Hardening Changes
+
+- Router startup now waits for real captured audio frames before starting outputs, which avoids silent or racey starts in `Loopback` mode.
+- Router teardown now runs asynchronously through a session-based lifecycle path instead of blocking the UI thread.
+- Output refill logic reuses buffers instead of allocating new arrays on every cycle.
+- Runtime events are surfaced back into the UI so start/stop issues leave visible evidence instead of feeling random.
 
 ## Hardware Validation Still Required
 

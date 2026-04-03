@@ -25,6 +25,33 @@ public enum SurroundMode
     Advanced51,
 }
 
+public enum RouterLifecycleState
+{
+    Stopped,
+    Starting,
+    Running,
+    Stopping,
+    Faulted,
+}
+
+public enum OutputRuntimeState
+{
+    Requested,
+    WaitingForSource,
+    Starting,
+    Running,
+    Failed,
+    Stopping,
+    Stopped,
+}
+
+public enum ApplyConfigurationOutcome
+{
+    NotRunning,
+    Applied,
+    RestartRequired,
+}
+
 public enum FilterType
 {
     Peak,
@@ -146,6 +173,8 @@ public sealed class RouterConfiguration
 
     public List<OutputDeviceConfiguration> Outputs { get; set; } = [];
 
+    public bool EnableAutoSync { get; set; }
+
     public DateTimeOffset LastSavedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public string Notes { get; set; } = string.Empty;
@@ -175,11 +204,19 @@ public sealed class EngineOutputStatus
     public double DelayMilliseconds { get; set; }
 
     public double ResampleRatio { get; set; } = 1.0;
+
+    public double BufferedMilliseconds { get; set; }
+
+    public OutputRuntimeState RuntimeState { get; set; } = OutputRuntimeState.Requested;
+
+    public string ErrorMessage { get; set; } = string.Empty;
 }
 
 public sealed class EngineStatus
 {
     public bool IsRunning { get; set; }
+
+    public RouterLifecycleState RouterState { get; set; } = RouterLifecycleState.Stopped;
 
     public string Message { get; set; } = string.Empty;
 
@@ -187,7 +224,20 @@ public sealed class EngineStatus
 
     public List<EngineOutputStatus> Outputs { get; set; } = [];
 
+    public long CaptureFramesReceived { get; set; }
+
+    public string LastErrorMessage { get; set; } = string.Empty;
+
+    public List<string> RecentEvents { get; set; } = [];
+
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class ApplyConfigurationResult
+{
+    public ApplyConfigurationOutcome Outcome { get; set; } = ApplyConfigurationOutcome.NotRunning;
+
+    public string Message { get; set; } = string.Empty;
 }
 
 public sealed class AudioFrameEventArgs : EventArgs

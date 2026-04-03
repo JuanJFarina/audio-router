@@ -123,6 +123,50 @@ public sealed class CircularBuffer
         }
     }
 
+    public void ReadInterpolatedFrames(double startingFramePosition, double stepFrames, Span<float> destination)
+    {
+        if (destination.Length % ChannelCount != 0)
+        {
+            throw new ArgumentException("Destination length must be divisible by the channel count.", nameof(destination));
+        }
+
+        lock (_gate)
+        {
+            if (_writePositionFrames <= 0)
+            {
+                destination.Clear();
+                return;
+            }
+
+            var oldest = Math.Max(0, _writePositionFrames - CapacityFrames);
+            var newest = _writePositionFrames - 1;
+            var frameCount = destination.Length / ChannelCount;
+
+            for (var frame = 0; frame < frameCount; frame++)
+            {
+                var framePosition = startingFramePosition + (frame * stepFrames);
+                var destinationOffset = frame * ChannelCount;
+
+                if (framePosition < oldest || framePosition > newest)
+                {
+                    destination.Slice(destinationOffset, ChannelCount).Clear();
+                    continue;
+                }
+
+                var floorFrame = (long)Math.Floor(framePosition);
+                var nextFrame = Math.Min(floorFrame + 1, newest);
+                var fraction = (float)(framePosition - floorFrame);
+
+                for (var channel = 0; channel < ChannelCount; channel++)
+                {
+                    var current = ReadSampleUnsafe(floorFrame, channel);
+                    var next = ReadSampleUnsafe(nextFrame, channel);
+                    destination[destinationOffset + channel] = current + ((next - current) * fraction);
+                }
+            }
+        }
+    }
+
     private float ReadSampleUnsafe(long frameIndex, int channel) =>
         _buffer[((int)(frameIndex % CapacityFrames) * ChannelCount) + channel];
 }

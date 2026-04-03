@@ -36,17 +36,24 @@ public sealed class SyncController : IDisposable
         _monitorTask = Task.Run(() => MonitorAsync(_cancellationTokenSource.Token));
     }
 
-    public void Stop()
+    public async Task StopAsync()
     {
         _cancellationTokenSource?.Cancel();
 
-        try
+        if (_monitorTask is not null)
         {
-            _monitorTask?.Wait(TimeSpan.FromSeconds(1));
-        }
-        catch
-        {
-            // Ignore cancellation during shutdown.
+            try
+            {
+                await _monitorTask.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // Expected during shutdown.
+            }
+            catch (TimeoutException)
+            {
+                // If the monitor hangs, the engine can still continue shutting down.
+            }
         }
 
         _monitorTask = null;
@@ -56,7 +63,7 @@ public sealed class SyncController : IDisposable
 
     public void Dispose()
     {
-        Stop();
+        StopAsync().GetAwaiter().GetResult();
         GC.SuppressFinalize(this);
     }
 

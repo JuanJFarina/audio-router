@@ -16,6 +16,8 @@ public sealed class OutputDeviceViewModel : ObservableObject
     private double _gainDb;
     private double _driftTrimPpm;
     private int _sourceChannelCount = AudioFormat.DefaultInputChannels;
+    private OutputRuntimeState _runtimeState = OutputRuntimeState.Stopped;
+    private string _runtimeMessage = "Not running";
 
     public OutputDeviceViewModel(int slotNumber)
     {
@@ -81,6 +83,26 @@ public sealed class OutputDeviceViewModel : ObservableObject
         set => SetProperty(ref _driftTrimPpm, Math.Clamp(value, -1000, 1000));
     }
 
+    public OutputRuntimeState RuntimeState
+    {
+        get => _runtimeState;
+        private set
+        {
+            if (SetProperty(ref _runtimeState, value))
+            {
+                OnPropertyChanged(nameof(IsRuntimeActive));
+            }
+        }
+    }
+
+    public string RuntimeMessage
+    {
+        get => _runtimeMessage;
+        private set => SetProperty(ref _runtimeMessage, value);
+    }
+
+    public bool IsRuntimeActive => RuntimeState == OutputRuntimeState.Running;
+
     public void SetSourceChannelCount(int sourceChannelCount)
     {
         if (_sourceChannelCount == sourceChannelCount && MixRows.Count == sourceChannelCount)
@@ -132,6 +154,35 @@ public sealed class OutputDeviceViewModel : ObservableObject
             MatrixGains = CaptureMatrix(),
             EqualizerBands = EqualizerBands.Select(band => band.ToConfiguration()).ToList(),
         };
+
+    public void SetRuntimeStatus(EngineOutputStatus status)
+    {
+        RuntimeState = status.RuntimeState;
+
+        RuntimeMessage = status.RuntimeState switch
+        {
+            OutputRuntimeState.Running =>
+                $"Running, {status.BufferedMilliseconds:F0} ms buffered, underruns {status.Underruns}",
+            OutputRuntimeState.WaitingForSource =>
+                "Waiting for source audio",
+            OutputRuntimeState.Starting =>
+                "Starting output stream...",
+            OutputRuntimeState.Failed =>
+                string.IsNullOrWhiteSpace(status.ErrorMessage) ? "Output failed" : status.ErrorMessage,
+            OutputRuntimeState.Stopping =>
+                "Stopping output stream...",
+            OutputRuntimeState.Requested =>
+                "Requested for next routing session",
+            _ =>
+                "Stopped",
+        };
+    }
+
+    public void ClearRuntimeStatus(string message = "Not running")
+    {
+        RuntimeState = OutputRuntimeState.Stopped;
+        RuntimeMessage = message;
+    }
 
     private float[] CaptureMatrix()
     {

@@ -19,7 +19,7 @@
 ## Prerequisites
 
 - Windows 10 or later
-- .NET 8 SDK
+- .NET 10 SDK
 - A virtual audio device such as [VB-Cable](https://vb-audio.com/Cable/)
 - Bluetooth hardware and drivers that support your desired number of simultaneous A2DP sinks
 
@@ -39,7 +39,15 @@ dotnet run --project AudioRouter.App/AudioRouter.App.csproj
 3. In `Audio Router`, choose `VirtualPlayback` mode and select the cable's capture side.
 4. Add your render devices, assign roles, then apply the recommended surround preset if needed.
 5. Fine-tune the matrix, EQ, and per-output delay.
-6. Save the configuration for reuse.
+6. If the router is already running, click `Apply Changes` to push non-structural edits into the active session.
+7. Save the configuration for reuse.
+
+## Loopback Reliability Notes
+
+- The current hardened build is focused on `Loopback` reliability first.
+- In `Loopback` mode, start playback on the selected source device before clicking `Start Router`, so the app can warm up on real captured frames.
+- The selected loopback source cannot also be one of the routed outputs.
+- Automatic cross-output drift sync is disabled by default for stability while the baseline routing path is hardened.
 
 ## Important Limitations
 

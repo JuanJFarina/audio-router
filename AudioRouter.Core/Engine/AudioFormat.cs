@@ -7,11 +7,13 @@ public static class AudioFormat
     public const int SampleRate = 48_000;
     public const int DefaultInputChannels = 2;
     public const int DefaultOutputChannels = 2;
-    public const int CaptureBufferMilliseconds = 40;
-    public const int RenderLatencyMilliseconds = 60;
-    public const int OutputPumpMilliseconds = 10;
-    public const int TargetBufferedMilliseconds = 120;
-    public const int SyncIntervalMilliseconds = 100;
+    public const int CaptureBufferMilliseconds = 80;
+    public const int RenderLatencyMilliseconds = 120;
+    public const int OutputPumpMilliseconds = 20;
+    public const int TargetBufferedMilliseconds = 250;
+    public const int StartupWarmupMilliseconds = 200;
+    public const int SourceStartupTimeoutMilliseconds = 3_000;
+    public const int SyncIntervalMilliseconds = 250;
 
     public static WaveFormat CreateEngineWaveFormat(int channels) =>
         WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, channels);

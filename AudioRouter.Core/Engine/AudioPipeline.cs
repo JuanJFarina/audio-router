@@ -16,6 +16,7 @@ public sealed class AudioPipeline
     private readonly ParametricEQ _equalizer;
     private readonly StereoUpmixer _stereoUpmixer;
     private readonly SurroundDecoder _surroundDecoder;
+    private float[] _sourceScratch = [];
     private MixMatrix _mixMatrix;
     private SurroundConfiguration _surroundConfiguration;
     private SpeakerRole _role;
@@ -109,11 +110,18 @@ public sealed class AudioPipeline
         {
             var frameCount = destination.Length / OutputChannels;
             var effectiveRatio = _resampleRatio * _driftTrimRatio;
+            EnsureSourceScratchCapacity(frameCount);
+
+            var startingFramePosition = _readPositionFrames - _manualDelayFrames;
+            _sourceBuffer.ReadInterpolatedFrames(
+                startingFramePosition,
+                effectiveRatio,
+                _sourceScratch.AsSpan(0, frameCount * SourceChannels));
 
             for (var frame = 0; frame < frameCount; frame++)
             {
-                var sourcePosition = _readPositionFrames - _manualDelayFrames;
-                _sourceBuffer.ReadInterpolatedFrame(sourcePosition, _sourceFrame);
+                var sourceOffset = frame * SourceChannels;
+                Array.Copy(_sourceScratch, sourceOffset, _sourceFrame, 0, SourceChannels);
 
                 if (_surroundConfiguration.Mode == SurroundMode.Advanced51 && SourceChannels >= 6)
                 {
@@ -143,6 +151,15 @@ public sealed class AudioPipeline
 
                 _readPositionFrames += effectiveRatio;
             }
+        }
+    }
+
+    private void EnsureSourceScratchCapacity(int frameCount)
+    {
+        var requiredSamples = frameCount * SourceChannels;
+        if (_sourceScratch.Length < requiredSamples)
+        {
+            _sourceScratch = new float[requiredSamples];
         }
     }
 
